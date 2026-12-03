@@ -310,7 +310,7 @@ const mediana = a => { const b = a.slice().sort((x, y) => x - y); return b.lengt
 async function lerPdf(f) {
   await loadScript('vendor/pdf.min.js');
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
-  const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise, out = [];
+  const pdf = await pdfjsLib.getDocument({ data: f }).promise, out = [];
   for (let p = 1; p <= pdf.numPages; p++) {
     const tc = await (await pdf.getPage(p)).getTextContent();
     const its = tc.items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str, x: i.transform[4], y: i.transform[5], w: i.width, h: i.height || 10 }));
@@ -337,7 +337,7 @@ async function lerPdf(f) {
 }
 async function lerDocx(f) {
   await loadScript('vendor/mammoth.browser.min.js');
-  const r = await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() });
+  const r = await mammoth.extractRawText({ arrayBuffer: f });
   return r.value.replace(/\n\n/g, '\n');
 }
 async function importar(files) {
@@ -346,10 +346,12 @@ async function importar(files) {
   for (const f of files) {
     try {
       const ext = f.name.split('.').pop().toLowerCase(); let txt;
-      if (ext === 'pdf') txt = await lerPdf(f);
-      else if (ext === 'docx') txt = await lerDocx(f);
+      const buf = await f.arrayBuffer();
+      if (!buf.byteLength) throw new Error('o arquivo chegou vazio. Baixe ele para o aparelho (pasta Downloads) e escolha de lá');
+      if (ext === 'pdf') txt = await lerPdf(buf);
+      else if (ext === 'docx') txt = await lerDocx(buf);
       else if (ext === 'doc') throw new Error('formato antigo do Word; salve como .docx ou PDF');
-      else txt = await f.text();
+      else txt = new TextDecoder('utf-8').decode(buf);
       txt = txt.replace(/\r/g, '').replace(/\t/g, '    ').replace(/\n{3,}/g, '\n\n').trim();
       if (!txt) throw new Error('sem texto dentro (PDF escaneado como foto?)');
       ult = { id: uid(), titulo: f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim(), obs: '', texto: txt, momentos: [], tempos: [], transp: 0 };
@@ -380,7 +382,7 @@ const A = {
   trocar: el => abrirPicker(el.dataset.k),
   'tocar-missa': () => { const fq = filaDoDia(); if (fq.length) tocar(fq[0].id, fq, 0); },
   abrir: el => tocar(el.dataset.id),
-  importar: () => $('#arq').click(), nova: () => editar(null),
+  importar: () => { $('#arq').value = ''; $('#arq').click(); }, nova: () => editar(null),
   'f-mom': el => { fM = el.dataset.v; render(); }, 'f-tempo': el => { fT = el.dataset.v; render(); },
   'fechar-tocar': fecharTocar,
   'tc-toque': () => { if (T) rolar(); },
@@ -420,7 +422,7 @@ const A = {
   bemol: el => { S.prefs.bemol = el.dataset.v === '1'; save(); render(); },
   backup: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([backupTxt()], { type: 'application/json' })); a.download = `cifras-da-missa-${dkey(hoje())}.json`; document.body.appendChild(a); a.click(); a.remove(); toast('Cópia gerada. Guarde o arquivo em lugar seguro.'); } catch (e) { toast('Não consegui gerar o arquivo. Use Copiar cópia.'); } },
   'backup-copiar': () => navigator.clipboard.writeText(backupTxt()).then(() => toast('Cópia copiada. Cole num e-mail ou nota para guardar.'), () => toast('Não consegui copiar neste aparelho.')),
-  restaurar: () => $('#arq-backup').click(),
+  restaurar: () => { $('#arq-backup').value = ''; $('#arq-backup').click(); },
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const f = A[el.dataset.act]; if (f) { if (el.dataset.act === 'tc-toque' && window.getSelection && String(getSelection())) return; f(el); } });
 document.addEventListener('input', e => {
@@ -429,8 +431,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'dt' && e.target.value) { const [y, m, d] = e.target.value.split('-').map(Number); mudaDia(D(y, m, d)); }
-  if (e.target.id === 'arq' && e.target.files.length) { importar([...e.target.files]); e.target.value = ''; }
-  if (e.target.id === 'arq-backup' && e.target.files[0]) { restaurar(e.target.files[0]); e.target.value = ''; }
+  if (e.target.id === 'arq' && e.target.files.length) importar([...e.target.files]);
+  if (e.target.id === 'arq-backup' && e.target.files[0]) restaurar(e.target.files[0]);
 });
 window.addEventListener('hashchange', render);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && T && !wake) try { navigator.wakeLock.request('screen').then(w => { wake = w; w.addEventListener('release', () => wake = null); }, () => { }); } catch (e) { } });
