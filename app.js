@@ -38,7 +38,7 @@ const store = {
   }
 };
 
-let S = { songs: [], sets: {}, prefs: { font: 17, vel: 30, tema: 'auto', bemol: false } };
+let S = { songs: [], sets: {}, prefs: { font: 20, vel: 30, tema: 'light', bemol: false, v: 2 } };
 const save = () => store.set('state', S);
 const songById = id => S.songs.find(s => s.id === id);
 const hoje = () => { const n = new Date(); return D(n.getFullYear(), n.getMonth() + 1, n.getDate()); };
@@ -197,7 +197,7 @@ function vLeituras() {
 function vAjustes() {
   const p = S.prefs, b = (act, v, t, on) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
   return `<h1>Ajustes</h1>
-  <div class="card field"><label>Aparência</label><div class="chipset">${b('tema', 'auto', 'Automática', p.tema === 'auto')}${b('tema', 'light', 'Clara', p.tema === 'light')}${b('tema', 'dark', 'Escura', p.tema === 'dark')}</div></div>
+  <div class="card field"><label>Aparência</label><div class="chipset">${b('tema', 'light', 'Clara', p.tema === 'light')}${b('tema', 'dark', 'Escura', p.tema === 'dark')}${b('tema', 'auto', 'Igual ao celular', p.tema === 'auto')}</div></div>
   <div class="card field"><label>Ao mudar o tom, escrever</label><div class="chipset">${b('bemol', '0', 'Sustenidos (C#, F#)', !p.bemol)}${b('bemol', '1', 'Bemóis (Db, Gb)', p.bemol)}</div></div>
   <div class="card field"><label>Cópia de segurança</label><p class="note" style="margin:0 0 10px">As músicas ficam só neste aparelho. Guarde uma cópia de vez em quando.</p>
   <div class="row"><button class="grow" data-act="backup">Baixar cópia</button><button class="grow" data-act="backup-copiar">Copiar cópia</button><button class="grow" data-act="restaurar">Restaurar de um arquivo</button></div></div>
@@ -446,7 +446,7 @@ const EXEMPLOS = [
 (async function init() {
   await store.open();
   const st = await store.get('state');
-  if (st && Array.isArray(st.songs)) { S = st; S.prefs = Object.assign({ font: 17, vel: 30, tema: 'auto', bemol: false }, st.prefs); S.sets = S.sets || {}; }
+  if (st && Array.isArray(st.songs)) { S = st; S.prefs = Object.assign({ font: 20, vel: 30, tema: 'light', bemol: false }, st.prefs); if (S.prefs.v !== 2) { S.prefs.tema = 'light'; S.prefs.font = Math.max(20, S.prefs.font); S.prefs.v = 2; } S.sets = S.sets || {}; }
   else { S.songs = EXEMPLOS.map(e => Object.assign({ id: uid(), transp: 0, exemplo: true }, e)); await save(); }
   tema(); render();
   try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
